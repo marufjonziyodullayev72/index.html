@@ -1,0 +1,1017 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>MUX Operand Tanlash Simulyatsiyasi — Variant 5</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@300;400;600;700&family=Syne+Mono&family=Epilogue:wght@300;400;600;800;900&display=swap');
+
+:root {
+  --bg:      #f5f0e8;
+  --paper:   #fdfaf5;
+  --ink:     #1a1510;
+  --ink2:    #3d3528;
+  --muted:   #8a7e6e;
+  --border:  #d4c9b5;
+  --accent:  #c4410c;
+  --accent2: #1b5e8a;
+  --accent3: #2d7a3a;
+  --yellow:  #f0c040;
+  --yellow2: #7a5e00;
+  --wire-active: #c4410c;
+  --wire-idle:   #c8bfaf;
+  --sel0: #1b5e8a;
+  --sel1: #c4410c;
+  --sel2: #2d7a3a;
+  --sel3: #6b2d8a;
+}
+
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+body {
+  background: var(--bg);
+  color: var(--ink);
+  font-family: 'Epilogue', sans-serif;
+  min-height: 100vh;
+  background-image:
+    repeating-linear-gradient(0deg, transparent, transparent 27px, rgba(180,160,120,0.12) 28px),
+    repeating-linear-gradient(90deg, transparent, transparent 27px, rgba(180,160,120,0.06) 28px);
+}
+
+.wrap { max-width: 1200px; margin: 0 auto; padding: 0 24px 80px; }
+
+/* ── HEADER ── */
+header {
+  padding: 40px 0 32px;
+  border-bottom: 3px solid var(--ink);
+  display: flex; align-items: flex-end; justify-content: space-between;
+  flex-wrap: wrap; gap: 16px;
+  margin-bottom: 36px;
+}
+.title-block h1 {
+  font-family: 'Epilogue', sans-serif; font-weight: 900;
+  font-size: clamp(22px, 4vw, 38px); letter-spacing: -1px;
+  color: var(--ink); line-height: 1.1;
+}
+.title-block h1 span { color: var(--accent); }
+.title-block p { font-family: 'IBM Plex Mono', monospace; font-size: 12px; color: var(--muted); margin-top: 6px; letter-spacing: 1px; }
+
+.var-badge {
+  font-family: 'IBM Plex Mono', monospace; font-size: 11px; font-weight: 600;
+  background: var(--ink); color: var(--bg); padding: 6px 14px;
+  letter-spacing: 2px; text-transform: uppercase;
+}
+
+/* ── TABS ── */
+.tabs {
+  display: flex; gap: 0; margin-bottom: 32px;
+  border-bottom: 2px solid var(--ink);
+}
+.tab {
+  font-family: 'IBM Plex Mono', monospace; font-size: 11px;
+  padding: 10px 20px; cursor: pointer; border: none; background: none;
+  color: var(--muted); letter-spacing: 1.5px; text-transform: uppercase;
+  border-bottom: 3px solid transparent; margin-bottom: -2px;
+  transition: all 0.15s;
+}
+.tab:hover { color: var(--ink); }
+.tab.active { color: var(--ink); border-bottom-color: var(--accent); font-weight: 700; }
+
+.section { display: none; }
+.section.active { display: block; }
+
+/* ── 2-COLUMN LAYOUT ── */
+.two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
+.three-col { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 20px; }
+@media (max-width: 800px) { .two-col { grid-template-columns: 1fr; } .three-col { grid-template-columns: 1fr; } }
+
+/* ── PANELS ── */
+.panel {
+  background: var(--paper);
+  border: 1.5px solid var(--border);
+  padding: 22px;
+  position: relative;
+}
+.panel::before {
+  content: '';
+  position: absolute; top: 4px; left: 4px; right: -4px; bottom: -4px;
+  border: 1.5px solid var(--border); z-index: -1;
+  pointer-events: none;
+}
+.panel-title {
+  font-family: 'IBM Plex Mono', monospace; font-size: 10px;
+  letter-spacing: 2.5px; text-transform: uppercase; color: var(--muted);
+  margin-bottom: 18px; padding-bottom: 10px;
+  border-bottom: 1px dashed var(--border);
+}
+
+/* ── CONTROLS ── */
+.ctrl-group { margin-bottom: 18px; }
+.ctrl-label {
+  font-family: 'IBM Plex Mono', monospace; font-size: 11px; letter-spacing: 1px;
+  color: var(--muted); margin-bottom: 6px; display: block; text-transform: uppercase;
+}
+.ctrl-input {
+  width: 100%;
+  background: var(--bg);
+  border: 1.5px solid var(--border);
+  font-family: 'IBM Plex Mono', monospace; font-size: 20px; font-weight: 700;
+  color: var(--ink); padding: 10px 14px; outline: none;
+  transition: border-color 0.2s;
+}
+.ctrl-input:focus { border-color: var(--accent2); }
+
+.sel-btns { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+.sel-btn {
+  padding: 10px 6px; font-family: 'IBM Plex Mono', monospace;
+  font-size: 11px; font-weight: 700; cursor: pointer;
+  border: 1.5px solid; background: var(--bg); letter-spacing: 1px;
+  transition: all 0.15s; text-transform: uppercase;
+}
+.sel-btn:hover { transform: translateY(-1px); }
+
+.sel-btn[data-mux="0"] { color: var(--sel0); border-color: var(--sel0); }
+.sel-btn[data-mux="0"].active { background: var(--sel0); color: white; }
+.sel-btn[data-mux="1"] { color: var(--sel1); border-color: var(--sel1); }
+.sel-btn[data-mux="1"].active { background: var(--sel1); color: white; }
+.sel-btn[data-mux="2"] { color: var(--sel2); border-color: var(--sel2); }
+.sel-btn[data-mux="2"].active { background: var(--sel2); color: white; }
+.sel-btn[data-mux="3"] { color: var(--sel3); border-color: var(--sel3); }
+.sel-btn[data-mux="3"].active { background: var(--sel3); color: white; }
+
+.mux-type-btns { display: flex; gap: 8px; margin-bottom: 16px; }
+.mux-type-btn {
+  flex: 1; padding: 8px; font-family: 'IBM Plex Mono', monospace; font-size: 11px;
+  font-weight: 700; cursor: pointer; border: 1.5px solid var(--border);
+  background: var(--bg); color: var(--muted); letter-spacing: 1px; transition: all 0.15s;
+}
+.mux-type-btn.active { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+
+/* ── CIRCUIT SVG AREA ── */
+.circuit-area {
+  background: var(--paper);
+  border: 1.5px solid var(--border);
+  padding: 16px;
+  overflow: hidden;
+  position: relative;
+}
+.circuit-area svg { width: 100%; height: auto; display: block; }
+
+/* ── OUTPUT DISPLAY ── */
+.output-big {
+  background: var(--ink);
+  color: var(--yellow);
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 36px; font-weight: 700;
+  text-align: center; padding: 18px;
+  letter-spacing: 2px;
+  transition: all 0.3s;
+  margin-bottom: 12px;
+}
+.output-label {
+  font-family: 'IBM Plex Mono', monospace; font-size: 11px;
+  color: var(--muted); text-align: center; letter-spacing: 2px; text-transform: uppercase;
+}
+
+.source-tag {
+  display: inline-block; padding: 3px 10px; font-family: 'IBM Plex Mono', monospace;
+  font-size: 12px; font-weight: 700; margin-top: 8px; text-align: center;
+  width: 100%;
+}
+
+/* ── TRUTH TABLE ── */
+table.tt {
+  width: 100%; border-collapse: collapse;
+  font-family: 'IBM Plex Mono', monospace; font-size: 12px;
+}
+table.tt th {
+  background: var(--ink); color: var(--bg);
+  padding: 8px 10px; text-align: center; letter-spacing: 1px;
+  font-size: 10px; text-transform: uppercase;
+}
+table.tt td {
+  padding: 7px 10px; border: 1px solid var(--border);
+  text-align: center; transition: all 0.2s;
+}
+table.tt tr.active-row td { background: #fff8e8; font-weight: 700; }
+table.tt tr.active-row td:last-child { color: var(--accent); }
+
+/* ── ALU SECTION ── */
+.alu-display {
+  background: var(--ink2);
+  color: var(--yellow);
+  font-family: 'IBM Plex Mono', monospace;
+  padding: 16px 20px;
+  margin-top: 12px;
+}
+.alu-op-row { display: flex; align-items: center; gap: 12px; margin-bottom: 10px; }
+.alu-operand {
+  flex: 1; padding: 8px; text-align: center;
+  border: 1px solid rgba(255,255,255,0.2);
+  font-size: 16px; font-weight: 700;
+}
+.alu-op-sym { font-size: 22px; font-weight: 700; color: var(--yellow); }
+.alu-result-bar {
+  border-top: 1px solid rgba(255,255,255,0.3); padding-top: 10px;
+  display: flex; justify-content: space-between; align-items: center;
+}
+.alu-result-label { font-size: 10px; letter-spacing: 2px; color: var(--muted); }
+.alu-result-val { font-size: 24px; font-weight: 700; color: #7ee8a2; }
+
+.alu-op-select {
+  background: var(--bg); border: 1.5px solid var(--border);
+  font-family: 'IBM Plex Mono', monospace; font-size: 16px; font-weight: 700;
+  padding: 8px 12px; width: 100%; outline: none; cursor: pointer;
+  color: var(--ink);
+}
+
+/* ── FLOW ANIMATION ── */
+@keyframes flowRight {
+  0%   { stroke-dashoffset: 60; opacity: 0.3; }
+  50%  { opacity: 1; }
+  100% { stroke-dashoffset: 0;  opacity: 0.3; }
+}
+.wire-flow {
+  stroke-dasharray: 8 4;
+  animation: flowRight 0.8s linear infinite;
+}
+
+/* ── DATAPATH TAB ── */
+.dp-scenario {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px;
+  margin-bottom: 20px;
+}
+.dp-sc-btn {
+  padding: 12px; font-family: 'IBM Plex Mono', monospace; font-size: 10px;
+  letter-spacing: 1px; text-transform: uppercase; cursor: pointer;
+  border: 1.5px solid var(--border); background: var(--bg); color: var(--muted);
+  transition: all 0.15s; text-align: left;
+}
+.dp-sc-btn:hover { border-color: var(--ink); color: var(--ink); }
+.dp-sc-btn.active { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+.dp-sc-btn .sc-type { font-size: 8px; letter-spacing: 2px; margin-bottom: 4px; }
+.dp-sc-btn .sc-name { font-size: 12px; font-weight: 700; }
+
+.signal-row {
+  display: flex; align-items: center; gap: 10px; margin-bottom: 8px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  background: var(--bg);
+}
+.sig-name { font-family: 'IBM Plex Mono', monospace; font-size: 12px; font-weight: 700; width: 100px; }
+.sig-val {
+  font-family: 'IBM Plex Mono', monospace; font-size: 14px; font-weight: 700;
+  width: 40px; text-align: center; padding: 3px 8px;
+}
+.sig-desc { font-size: 11px; color: var(--muted); }
+
+.sig-0 { background: rgba(27,94,138,0.1); color: var(--sel0); border: 1px solid rgba(27,94,138,0.3); }
+.sig-1 { background: rgba(196,65,12,0.1); color: var(--sel1); border: 1px solid rgba(196,65,12,0.3); }
+
+/* ── INFO BOX ── */
+.info-box {
+  border-left: 4px solid; padding: 12px 16px; margin-bottom: 16px;
+  font-size: 13px; line-height: 1.6;
+}
+.info-box.blue  { border-color: var(--accent2); background: rgba(27,94,138,0.06); }
+.info-box.red   { border-color: var(--accent);  background: rgba(196,65,12,0.06); }
+.info-box.green { border-color: var(--accent3); background: rgba(45,122,58,0.06); }
+.info-box strong { font-weight: 700; }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<!-- HEADER -->
+<header>
+  <div class="title-block">
+    <h1>MUX <span>Operand Tanlash</span> Simulyatsiyasi</h1>
+    <p>MULTIPLEKSOR · DATAPATH · ALU KIRISHLARINI BOSHQARISH</p>
+  </div>
+  <div class="var-badge">Variant 5</div>
+</header>
+
+<!-- TABS -->
+<div class="tabs">
+  <button class="tab active" onclick="showTab('mux2')">2×1 MUX</button>
+  <button class="tab" onclick="showTab('mux4')">4×1 MUX</button>
+  <button class="tab" onclick="showTab('datapath')">Datapath</button>
+  <button class="tab" onclick="showTab('truth')">Haqiqat Jadvali</button>
+</div>
+
+<!-- ══════════════════════════════════════════ -->
+<!-- TAB 1: 2×1 MUX                           -->
+<!-- ══════════════════════════════════════════ -->
+<div class="section active" id="tab-mux2">
+  <div class="two-col">
+
+    <!-- LEFT: Controls -->
+    <div>
+      <div class="panel" style="margin-bottom:20px;">
+        <div class="panel-title">Kirish Qiymatlari</div>
+
+        <div class="ctrl-group">
+          <span class="ctrl-label">I0 — Registr qiymati (R1)</span>
+          <input class="ctrl-input" id="m2_i0" type="number" value="42" min="0" max="255" oninput="update2x1()">
+        </div>
+        <div class="ctrl-group">
+          <span class="ctrl-label">I1 — Immediate (konstanta)</span>
+          <input class="ctrl-input" id="m2_i1" type="number" value="7" min="0" max="255" oninput="update2x1()">
+        </div>
+
+        <div class="ctrl-label" style="margin-bottom:8px;">Select Signal (S)</div>
+        <div class="sel-btns" style="grid-template-columns:1fr 1fr;">
+          <button class="sel-btn active" data-mux="0" onclick="setSelect2(0)">S=0 · I0 (Reg)</button>
+          <button class="sel-btn" data-mux="1" onclick="setSelect2(1)">S=1 · I1 (Imm)</button>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-title">ALU Hisoblash</div>
+        <select class="alu-op-select" id="aluOp2" onchange="update2x1()">
+          <option value="ADD">ADD (+)</option>
+          <option value="SUB">SUB (−)</option>
+          <option value="AND">AND (&amp;)</option>
+          <option value="OR">OR (|)</option>
+          <option value="XOR">XOR (^)</option>
+        </select>
+        <div class="ctrl-group" style="margin-top:12px;">
+          <span class="ctrl-label">A operand (R2, doim)</span>
+          <input class="ctrl-input" id="m2_a" type="number" value="10" min="0" max="255" oninput="update2x1()">
+        </div>
+        <div class="alu-display" id="aluDisp2">
+          <div class="alu-op-row">
+            <div class="alu-operand" id="aluA2">10</div>
+            <div class="alu-op-sym" id="aluSym2">+</div>
+            <div class="alu-operand" id="aluB2">42</div>
+          </div>
+          <div class="alu-result-bar">
+            <span class="alu-result-label">NATIJA → R3</span>
+            <span class="alu-result-val" id="aluRes2">52</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- RIGHT: Circuit + Output -->
+    <div>
+      <div class="panel" style="margin-bottom:16px;">
+        <div class="panel-title">2×1 MUX Sxemasi</div>
+        <div class="circuit-area">
+          <svg id="svg2x1" viewBox="0 0 480 320" xmlns="http://www.w3.org/2000/svg">
+            <defs>
+              <marker id="arr" markerWidth="7" markerHeight="7" refX="5" refY="3" orient="auto">
+                <path d="M0,0 L0,6 L7,3 z" fill="#1a1510"/>
+              </marker>
+              <marker id="arr-active" markerWidth="7" markerHeight="7" refX="5" refY="3" orient="auto">
+                <path d="M0,0 L0,6 L7,3 z" fill="#c4410c"/>
+              </marker>
+              <marker id="arr-blue" markerWidth="7" markerHeight="7" refX="5" refY="3" orient="auto">
+                <path d="M0,0 L0,6 L7,3 z" fill="#1b5e8a"/>
+              </marker>
+            </defs>
+
+            <!-- Labels left -->
+            <text x="10" y="100" font-family="IBM Plex Mono,monospace" font-size="13" font-weight="600" fill="#1a1510">I0</text>
+            <text x="10" y="220" font-family="IBM Plex Mono,monospace" font-size="13" font-weight="600" fill="#1a1510">I1</text>
+            <text id="v2_i0" x="10" y="116" font-family="IBM Plex Mono,monospace" font-size="11" fill="#8a7e6e">= 42</text>
+            <text id="v2_i1" x="10" y="236" font-family="IBM Plex Mono,monospace" font-size="11" fill="#8a7e6e">= 7</text>
+
+            <!-- Input wires -->
+            <line id="w2_i0" x1="48" y1="100" x2="158" y2="130" stroke="#c8bfaf" stroke-width="2.5" marker-end="url(#arr)"/>
+            <line id="w2_i1" x1="48" y1="220" x2="158" y2="190" stroke="#c8bfaf" stroke-width="2.5" marker-end="url(#arr)"/>
+
+            <!-- MUX body (trapezoid) -->
+            <polygon id="muxBody2" points="160,100 230,120 230,200 160,220" fill="#fdfaf5" stroke="#1a1510" stroke-width="2.5"/>
+            <text x="195" y="162" text-anchor="middle" font-family="IBM Plex Mono,monospace" font-size="14" font-weight="700" fill="#1a1510">MUX</text>
+            <text x="195" y="178" text-anchor="middle" font-family="IBM Plex Mono,monospace" font-size="11" fill="#8a7e6e">2×1</text>
+
+            <!-- Select signal from bottom -->
+            <line id="w2_sel" x1="195" y1="260" x2="195" y2="200" stroke="#1b5e8a" stroke-width="2" marker-end="url(#arr-blue)" stroke-dasharray="5,3"/>
+            <text id="selLabel2" x="202" y="250" font-family="IBM Plex Mono,monospace" font-size="12" font-weight="700" fill="#1b5e8a">S=0</text>
+            <text x="202" y="265" font-family="IBM Plex Mono,monospace" font-size="9" fill="#8a7e6e">SELECT</text>
+
+            <!-- Output wire -->
+            <line id="w2_out" x1="230" y1="160" x2="320" y2="160" stroke="#c8bfaf" stroke-width="2.5" marker-end="url(#arr)"/>
+
+            <!-- ALU box -->
+            <rect x="320" y="125" width="110" height="70" rx="2" fill="#1a1510"/>
+            <text x="375" y="155" text-anchor="middle" font-family="IBM Plex Mono,monospace" font-size="14" font-weight="700" fill="#f0c040">ALU</text>
+            <text id="aluOpLabel2" x="375" y="173" text-anchor="middle" font-family="IBM Plex Mono,monospace" font-size="12" fill="#8a7e6e">ADD</text>
+
+            <!-- A operand wire to ALU -->
+            <line x1="295" y1="100" x2="340" y2="130" stroke="#c8bfaf" stroke-width="1.5" stroke-dasharray="4,3"/>
+            <text x="265" y="98" font-family="IBM Plex Mono,monospace" font-size="10" fill="#8a7e6e">A operand</text>
+
+            <!-- Result output -->
+            <line id="w2_res" x1="430" y1="160" x2="470" y2="160" stroke="#2d7a3a" stroke-width="2.5" marker-end="url(#arr)"/>
+            <text x="436" y="148" font-family="IBM Plex Mono,monospace" font-size="10" fill="#2d7a3a">Result</text>
+
+            <!-- Highlight box for selected input -->
+            <rect id="hiBox2_0" x="6" y="86" width="46" height="24" rx="2" fill="rgba(27,94,138,0.12)" stroke="#1b5e8a" stroke-width="1.5"/>
+            <rect id="hiBox2_1" x="6" y="206" width="46" height="24" rx="2" fill="none" stroke="transparent" stroke-width="1.5"/>
+
+            <!-- Output label -->
+            <text id="outVal2" x="374" y="110" text-anchor="middle" font-family="IBM Plex Mono,monospace" font-size="13" font-weight="700" fill="#c4410c">Y = 42</text>
+          </svg>
+        </div>
+      </div>
+
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">
+        <div class="panel" style="padding:16px;">
+          <div class="panel-title">Chiqish (Y)</div>
+          <div class="output-big" id="outBig2">42</div>
+          <div class="output-label" id="outSrc2">I0 tanlandi (Registr)</div>
+          <div style="text-align:center;">
+            <span class="source-tag" id="srcTag2" style="background:rgba(27,94,138,0.1);color:#1b5e8a;border:1px solid rgba(27,94,138,0.3);">S=0 → I0 (REG)</span>
+          </div>
+        </div>
+        <div class="panel" style="padding:16px;">
+          <div class="panel-title">Mini Truth Table</div>
+          <table class="tt">
+            <thead><tr><th>S</th><th>Y</th><th>Manba</th></tr></thead>
+            <tbody id="mini2_body"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════════ -->
+<!-- TAB 2: 4×1 MUX                           -->
+<!-- ══════════════════════════════════════════ -->
+<div class="section" id="tab-mux4">
+  <div class="two-col">
+    <div>
+      <div class="panel" style="margin-bottom:20px;">
+        <div class="panel-title">Kirish Manbalar (4 ta)</div>
+        <div class="ctrl-group">
+          <span class="ctrl-label" style="color:var(--sel0);">I0 — Registr (R1)</span>
+          <input class="ctrl-input" id="m4_i0" type="number" value="42" min="0" max="255" oninput="update4x1()">
+        </div>
+        <div class="ctrl-group">
+          <span class="ctrl-label" style="color:var(--sel1);">I1 — Immediate</span>
+          <input class="ctrl-input" id="m4_i1" type="number" value="15" min="0" max="255" oninput="update4x1()">
+        </div>
+        <div class="ctrl-group">
+          <span class="ctrl-label" style="color:var(--sel2);">I2 — PC+4</span>
+          <input class="ctrl-input" id="m4_i2" type="number" value="1004" min="0" max="9999" oninput="update4x1()">
+        </div>
+        <div class="ctrl-group">
+          <span class="ctrl-label" style="color:var(--sel3);">I3 — Xotira (MEM)</span>
+          <input class="ctrl-input" id="m4_i3" type="number" value="99" min="0" max="255" oninput="update4x1()">
+        </div>
+
+        <div class="ctrl-label" style="margin-bottom:8px;">Select Signali (S1 S0)</div>
+        <div class="sel-btns">
+          <button class="sel-btn active" data-mux="0" onclick="setSelect4(0)">S=00 · I0</button>
+          <button class="sel-btn" data-mux="1" onclick="setSelect4(1)">S=01 · I1</button>
+          <button class="sel-btn" data-mux="2" onclick="setSelect4(2)">S=10 · I2</button>
+          <button class="sel-btn" data-mux="3" onclick="setSelect4(3)">S=11 · I3</button>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-title">Natija — ALU ga Uzatiladi</div>
+        <div class="output-big" id="outBig4" style="font-size:28px;">42</div>
+        <div class="output-label" id="outSrc4">I0 — Registr (R1)</div>
+        <div style="text-align:center;margin-top:8px;">
+          <span class="source-tag" id="srcTag4" style="background:rgba(27,94,138,0.1);color:var(--sel0);border:1px solid rgba(27,94,138,0.3);">S1S0=00 → I0 (REG)</span>
+        </div>
+        <div style="margin-top:16px;padding:10px;background:var(--bg);font-family:'IBM Plex Mono',monospace;font-size:12px;color:var(--muted);">
+          Boolean: Y = <span id="boolExpr4" style="color:var(--ink);font-weight:700;">S1′S0′·I0</span>
+        </div>
+      </div>
+    </div>
+
+    <div>
+      <div class="panel" style="margin-bottom:16px;">
+        <div class="panel-title">4×1 MUX Sxemasi</div>
+        <div class="circuit-area">
+          <svg id="svg4x1" viewBox="0 0 500 400" xmlns="http://www.w3.org/2000/svg">
+            <!-- I0 -->
+            <text x="8" y="70"  font-family="IBM Plex Mono,monospace" font-size="12" font-weight="700" fill="#1b5e8a">I0</text>
+            <text id="v4_0" x="8" y="84" font-family="IBM Plex Mono,monospace" font-size="10" fill="#8a7e6e">=42</text>
+            <!-- I1 -->
+            <text x="8" y="150" font-family="IBM Plex Mono,monospace" font-size="12" font-weight="700" fill="#c4410c">I1</text>
+            <text id="v4_1" x="8" y="164" font-family="IBM Plex Mono,monospace" font-size="10" fill="#8a7e6e">=15</text>
+            <!-- I2 -->
+            <text x="8" y="230" font-family="IBM Plex Mono,monospace" font-size="12" font-weight="700" fill="#2d7a3a">I2</text>
+            <text id="v4_2" x="8" y="244" font-family="IBM Plex Mono,monospace" font-size="10" fill="#8a7e6e">=1004</text>
+            <!-- I3 -->
+            <text x="8" y="310" font-family="IBM Plex Mono,monospace" font-size="12" font-weight="700" fill="#6b2d8a">I3</text>
+            <text id="v4_3" x="8" y="324" font-family="IBM Plex Mono,monospace" font-size="10" fill="#8a7e6e">=99</text>
+
+            <!-- Input wires -->
+            <line id="w4_0" x1="46" y1="70"  x2="170" y2="130" stroke="#c8bfaf" stroke-width="2" marker-end="url(#arr)"/>
+            <line id="w4_1" x1="46" y1="150" x2="170" y2="175" stroke="#c8bfaf" stroke-width="2" marker-end="url(#arr)"/>
+            <line id="w4_2" x1="46" y1="230" x2="170" y2="225" stroke="#c8bfaf" stroke-width="2" marker-end="url(#arr)"/>
+            <line id="w4_3" x1="46" y1="310" x2="170" y2="270" stroke="#c8bfaf" stroke-width="2" marker-end="url(#arr)"/>
+
+            <!-- MUX body -->
+            <polygon id="muxBody4" points="172,110 255,130 255,270 172,290" fill="#fdfaf5" stroke="#1a1510" stroke-width="2.5"/>
+            <text x="214" y="196" text-anchor="middle" font-family="IBM Plex Mono,monospace" font-size="13" font-weight="700" fill="#1a1510">MUX</text>
+            <text x="214" y="212" text-anchor="middle" font-family="IBM Plex Mono,monospace" font-size="11" fill="#8a7e6e">4×1</text>
+
+            <!-- Select signals -->
+            <line x1="214" y1="340" x2="214" y2="270" stroke="#1b5e8a" stroke-width="1.8" stroke-dasharray="5,3" marker-end="url(#arr-blue)"/>
+            <text id="selLabel4" x="220" y="330" font-family="IBM Plex Mono,monospace" font-size="11" font-weight="700" fill="#1b5e8a">S1=0 S0=0</text>
+            <text x="220" y="345" font-family="IBM Plex Mono,monospace" font-size="9" fill="#8a7e6e">CONTROL UNIT</text>
+
+            <!-- Output wire -->
+            <line id="w4_out" x1="255" y1="200" x2="340" y2="200" stroke="#c8bfaf" stroke-width="2.5" marker-end="url(#arr)"/>
+            <text id="outLabel4" x="270" y="192" font-family="IBM Plex Mono,monospace" font-size="11" font-weight="700" fill="#c4410c">Y=42</text>
+
+            <!-- ALU -->
+            <rect x="340" y="165" width="110" height="70" rx="2" fill="#1a1510"/>
+            <text x="395" y="196" text-anchor="middle" font-family="IBM Plex Mono,monospace" font-size="14" font-weight="700" fill="#f0c040">ALU</text>
+            <text x="395" y="213" text-anchor="middle" font-family="IBM Plex Mono,monospace" font-size="10" fill="#8a7e6e">OPERAND B</text>
+
+            <!-- Result -->
+            <line x1="450" y1="200" x2="488" y2="200" stroke="#2d7a3a" stroke-width="2" marker-end="url(#arr)"/>
+
+            <!-- Highlight box for selected -->
+            <rect id="hi4_0" x="4" y="58"  width="44" height="28" rx="2" fill="rgba(27,94,138,0.12)"  stroke="#1b5e8a" stroke-width="1.5"/>
+            <rect id="hi4_1" x="4" y="138" width="44" height="28" rx="2" fill="none" stroke="transparent" stroke-width="1.5"/>
+            <rect id="hi4_2" x="4" y="218" width="44" height="28" rx="2" fill="none" stroke="transparent" stroke-width="1.5"/>
+            <rect id="hi4_3" x="4" y="298" width="44" height="28" rx="2" fill="none" stroke="transparent" stroke-width="1.5"/>
+          </svg>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════════ -->
+<!-- TAB 3: DATAPATH                           -->
+<!-- ══════════════════════════════════════════ -->
+<div class="section" id="tab-datapath">
+  <div class="info-box blue">
+    <strong>Datapath da MUX ning o'rni:</strong> Control Unit buyruqni tahlil qiladi va har bir MUX uchun select signal yuboradi. Bu signal qaysi ma'lumot manbasining ALU ga borishini, qaysi qiymat registrga yozilishini va PC qanday yangilanishini belgilaydi.
+  </div>
+
+  <div class="panel" style="margin-bottom:20px;">
+    <div class="panel-title">Buyruq Turini Tanlang</div>
+    <div class="dp-scenario" id="dpScenario"></div>
+  </div>
+
+  <div class="two-col">
+    <div>
+      <div class="panel" style="margin-bottom:16px;">
+        <div class="panel-title">Boshqaruv Signallari</div>
+        <div id="signalRows"></div>
+      </div>
+      <div class="panel">
+        <div class="panel-title">Buyruq Tavsifi</div>
+        <div id="instrDesc" style="font-size:13px;line-height:1.7;color:var(--ink2);"></div>
+      </div>
+    </div>
+    <div>
+      <div class="panel">
+        <div class="panel-title">Datapath MUX Holati</div>
+        <svg viewBox="0 0 440 360" xmlns="http://www.w3.org/2000/svg" style="width:100%;height:auto;">
+          <!-- PC -->
+          <rect x="10" y="10" width="60" height="30" rx="2" fill="#1a1510"/>
+          <text x="40" y="30" text-anchor="middle" font-family="IBM Plex Mono,monospace" font-size="10" font-weight="700" fill="#f0c040">PC</text>
+
+          <!-- IF/ID -->
+          <rect x="90" y="10" width="60" height="30" rx="2" fill="#1a1510"/>
+          <text x="120" y="30" text-anchor="middle" font-family="IBM Plex Mono,monospace" font-size="9" fill="#f0c040">IF/ID</text>
+
+          <!-- RegFile -->
+          <rect x="175" y="60" width="70" height="60" rx="2" fill="#fdfaf5" stroke="#1a1510" stroke-width="1.5"/>
+          <text x="210" y="87" text-anchor="middle" font-family="IBM Plex Mono,monospace" font-size="9" fill="#1a1510">REG</text>
+          <text x="210" y="100" text-anchor="middle" font-family="IBM Plex Mono,monospace" font-size="8" fill="#8a7e6e">FILE</text>
+          <text x="210" y="113" text-anchor="middle" font-family="IBM Plex Mono,monospace" font-size="8" fill="#8a7e6e">R0–R7</text>
+
+          <!-- MUX ALUSrc -->
+          <polygon id="dp_mux_alu" points="265,80 300,90 300,150 265,160" fill="#fdfaf5" stroke="#c8bfaf" stroke-width="2"/>
+          <text x="283" y="122" text-anchor="middle" font-family="IBM Plex Mono,monospace" font-size="8" fill="#8a7e6e">ALU</text>
+          <text x="283" y="133" text-anchor="middle" font-family="IBM Plex Mono,monospace" font-size="8" fill="#8a7e6e">Src</text>
+          <text id="dp_mux_alu_val" x="283" y="148" text-anchor="middle" font-family="IBM Plex Mono,monospace" font-size="9" font-weight="700" fill="#1b5e8a">S=0</text>
+
+          <!-- Immediate input to MUX -->
+          <text x="220" y="170" font-family="IBM Plex Mono,monospace" font-size="8" fill="#8a7e6e">Imm</text>
+          <line x1="248" y1="168" x2="265" y2="148" stroke="#c8bfaf" stroke-width="1.5"/>
+
+          <!-- RegFile → MUX wire -->
+          <line id="dp_w_reg_mux" x1="245" y1="100" x2="265" y2="100" stroke="#c8bfaf" stroke-width="1.5" marker-end="url(#arr)"/>
+
+          <!-- ALU -->
+          <rect x="320" y="90" width="60" height="60" rx="2" id="dp_alu_box" fill="#1a1510"/>
+          <text x="350" y="118" text-anchor="middle" font-family="IBM Plex Mono,monospace" font-size="11" font-weight="700" fill="#f0c040">ALU</text>
+          <text id="dp_alu_op" x="350" y="133" text-anchor="middle" font-family="IBM Plex Mono,monospace" font-size="9" fill="#8a7e6e">ADD</text>
+
+          <!-- MUX → ALU -->
+          <line id="dp_w_mux_alu" x1="300" y1="120" x2="320" y2="120" stroke="#c8bfaf" stroke-width="2" marker-end="url(#arr)"/>
+
+          <!-- MUX MemToReg -->
+          <polygon id="dp_mux_wb" points="395,170 425,180 425,240 395,250" fill="#fdfaf5" stroke="#c8bfaf" stroke-width="2"/>
+          <text x="411" y="207" text-anchor="middle" font-family="IBM Plex Mono,monospace" font-size="7" fill="#8a7e6e">Mem</text>
+          <text x="411" y="218" text-anchor="middle" font-family="IBM Plex Mono,monospace" font-size="7" fill="#8a7e6e">ToReg</text>
+          <text id="dp_mux_wb_val" x="411" y="232" text-anchor="middle" font-family="IBM Plex Mono,monospace" font-size="9" font-weight="700" fill="#1b5e8a">S=0</text>
+
+          <!-- ALU → MUX WB -->
+          <line x1="380" y1="120" x2="410" y2="120" stroke="#c8bfaf" stroke-width="1.5"/>
+          <line x1="410" y1="120" x2="410" y2="180" stroke="#c8bfaf" stroke-width="1.5" marker-end="url(#arr)"/>
+
+          <!-- MEM input -->
+          <text x="380" y="265" font-family="IBM Plex Mono,monospace" font-size="8" fill="#8a7e6e">MEM</text>
+          <line x1="395" y1="263" x2="395" y2="248" stroke="#c8bfaf" stroke-width="1.5" marker-end="url(#arr)"/>
+
+          <!-- WB → RegFile -->
+          <line id="dp_w_wb" x1="425" y1="210" x2="440" y2="210" stroke="#c8bfaf" stroke-width="1.5"/>
+          <line x1="440" y1="210" x2="440" y2="310" stroke="#c8bfaf" stroke-width="1.5"/>
+          <line x1="440" y1="310" x2="220" y2="310" stroke="#c8bfaf" stroke-width="1.5"/>
+          <line x1="220" y1="310" x2="220" y2="122" stroke="#c8bfaf" stroke-width="1.5" marker-end="url(#arr)"/>
+          <text x="300" y="325" text-anchor="middle" font-family="IBM Plex Mono,monospace" font-size="8" fill="#2d7a3a">Write-Back → RegFile</text>
+
+          <!-- PCSrc MUX -->
+          <polygon id="dp_mux_pc" points="60,60 90,68 90,98 60,106" fill="#fdfaf5" stroke="#c8bfaf" stroke-width="2"/>
+          <text x="75" y="83" text-anchor="middle" font-family="IBM Plex Mono,monospace" font-size="7" fill="#8a7e6e">PC</text>
+          <text x="75" y="93" text-anchor="middle" font-family="IBM Plex Mono,monospace" font-size="7" fill="#8a7e6e">Src</text>
+          <text id="dp_mux_pc_val" x="75" y="106" text-anchor="middle" font-family="IBM Plex Mono,monospace" font-size="8" font-weight="700" fill="#1b5e8a">S=0</text>
+
+          <!-- PC → MUX PC -->
+          <line x1="70" y1="40" x2="70" y2="60" stroke="#c8bfaf" stroke-width="1.5" marker-end="url(#arr)"/>
+          <!-- MUX PC → IF/ID -->
+          <line x1="90" y1="83" x2="110" y2="83" stroke="#c8bfaf" stroke-width="1.5"/>
+          <line x1="110" y1="83" x2="110" y2="40" stroke="#c8bfaf" stroke-width="1.5" marker-end="url(#arr)"/>
+
+          <!-- Legend -->
+          <rect x="10" y="340" width="10" height="10" fill="#1b5e8a"/>
+          <text x="24" y="350" font-family="IBM Plex Mono,monospace" font-size="8" fill="#8a7e6e">S=0 (faol)</text>
+          <rect x="110" y="340" width="10" height="10" fill="#c4410c"/>
+          <text x="124" y="350" font-family="IBM Plex Mono,monospace" font-size="8" fill="#8a7e6e">S=1 (faol)</text>
+        </svg>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════════ -->
+<!-- TAB 4: TRUTH TABLE                        -->
+<!-- ══════════════════════════════════════════ -->
+<div class="section" id="tab-truth">
+
+  <div class="two-col" style="margin-bottom:20px;">
+    <div class="panel">
+      <div class="panel-title">2×1 MUX — To'liq Haqiqat Jadvali</div>
+      <table class="tt" id="full2Table">
+        <thead><tr><th>S</th><th>I0</th><th>I1</th><th>Y (Chiqish)</th><th>Manba</th></tr></thead>
+        <tbody></tbody>
+      </table>
+      <div style="margin-top:12px;padding:10px;background:var(--bg);font-family:'IBM Plex Mono',monospace;font-size:11px;color:var(--muted);">
+        Boolean: Y = <strong style="color:var(--ink);">S'·I0 + S·I1</strong>
+      </div>
+    </div>
+    <div class="panel">
+      <div class="panel-title">4×1 MUX — Select Kombinatsiyalari</div>
+      <table class="tt" id="full4Table">
+        <thead><tr><th>S1</th><th>S0</th><th>Y</th><th>Manba</th><th>Datapath vazifasi</th></tr></thead>
+        <tbody></tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="panel">
+    <div class="panel-title">MUX Kaskad — 2 ta 2×1 dan 4×1 yasash</div>
+    <div class="info-box green">
+      <strong>Qoida:</strong> Ikkita 2×1 MUX dan bitta 4×1 MUX yasash mumkin. Birinchi MUX I0/I1 dan birini tanlaydi, ikkinchi MUX birinchi MUX natijasi yoki I2/I3 ni tanlaydi.
+    </div>
+    <svg viewBox="0 0 580 180" style="width:100%;height:auto;margin-top:12px;">
+      <!-- MUX A -->
+      <text x="10" y="55" font-family="IBM Plex Mono,monospace" font-size="11" fill="#1a1510">I0</text>
+      <text x="10" y="95" font-family="IBM Plex Mono,monospace" font-size="11" fill="#1a1510">I1</text>
+      <line x1="32" y1="52" x2="100" y2="70" stroke="#c8bfaf" stroke-width="1.5"/>
+      <line x1="32" y1="92" x2="100" y2="80" stroke="#c8bfaf" stroke-width="1.5"/>
+      <polygon points="100,60 140,68 140,92 100,100" fill="#fdfaf5" stroke="#1a1510" stroke-width="2"/>
+      <text x="120" y="82" text-anchor="middle" font-family="IBM Plex Mono,monospace" font-size="9" fill="#1a1510">MUX A</text>
+      <text x="120" y="113" text-anchor="middle" font-family="IBM Plex Mono,monospace" font-size="9" fill="#8a7e6e">S0</text>
+      <line x1="120" y1="120" x2="120" y2="92" stroke="#1b5e8a" stroke-width="1.5" stroke-dasharray="3,2"/>
+
+      <!-- MUX B -->
+      <text x="170" y="40" font-family="IBM Plex Mono,monospace" font-size="11" fill="#1a1510">I2</text>
+      <text x="170" y="120" font-family="IBM Plex Mono,monospace" font-size="11" fill="#1a1510">I3</text>
+      <line x1="192" y1="38" x2="260" y2="55" stroke="#c8bfaf" stroke-width="1.5"/>
+      <line x1="192" y1="118" x2="260" y2="105" stroke="#c8bfaf" stroke-width="1.5"/>
+      <polygon points="260,48 300,56 300,104 260,112" fill="#fdfaf5" stroke="#1a1510" stroke-width="2"/>
+      <text x="280" y="82" text-anchor="middle" font-family="IBM Plex Mono,monospace" font-size="9" fill="#1a1510">MUX B</text>
+      <text x="280" y="125" text-anchor="middle" font-family="IBM Plex Mono,monospace" font-size="9" fill="#8a7e6e">S0</text>
+      <line x1="280" y1="132" x2="280" y2="104" stroke="#1b5e8a" stroke-width="1.5" stroke-dasharray="3,2"/>
+
+      <!-- MUX FINAL -->
+      <line x1="140" y1="80" x2="380" y2="68" stroke="#c8bfaf" stroke-width="1.5"/>
+      <line x1="300" y1="80" x2="380" y2="92" stroke="#c8bfaf" stroke-width="1.5"/>
+      <polygon points="380,60 430,68 430,112 380,120" fill="#fdfaf5" stroke="#c4410c" stroke-width="2.5"/>
+      <text x="405" y="88" text-anchor="middle" font-family="IBM Plex Mono,monospace" font-size="10" font-weight="700" fill="#c4410c">FINAL</text>
+      <text x="405" y="100" text-anchor="middle" font-family="IBM Plex Mono,monospace" font-size="8" fill="#8a7e6e">MUX</text>
+      <text x="405" y="132" text-anchor="middle" font-family="IBM Plex Mono,monospace" font-size="9" fill="#8a7e6e">S1</text>
+      <line x1="405" y1="139" x2="405" y2="112" stroke="#c4410c" stroke-width="1.5" stroke-dasharray="3,2"/>
+
+      <!-- Output -->
+      <line x1="430" y1="90" x2="490" y2="90" stroke="#2d7a3a" stroke-width="2" marker-end="url(#arr)"/>
+      <text x="436" y="82" font-family="IBM Plex Mono,monospace" font-size="10" fill="#2d7a3a" font-weight="700">Y (ALU ga)</text>
+
+      <!-- Labels -->
+      <text x="10" y="165" font-family="IBM Plex Mono,monospace" font-size="9" fill="#8a7e6e">S1=0: MUX A natijasi → Y</text>
+      <text x="10" y="178" font-family="IBM Plex Mono,monospace" font-size="9" fill="#8a7e6e">S1=1: MUX B natijasi → Y</text>
+    </svg>
+  </div>
+
+</div>
+</div>
+
+<script>
+// ════════════════════════════════════════════
+// STATE
+// ════════════════════════════════════════════
+let sel2 = 0, sel4 = 0;
+
+const COLORS4 = ['#1b5e8a','#c4410c','#2d7a3a','#6b2d8a'];
+const BOOLS4  = ["S1'S0'·I0","S1'S0·I1","S1S0'·I2","S1S0·I3"];
+const SOURCES4 = [
+  'I0 — Registr (R1)',
+  'I1 — Immediate (konstanta)',
+  'I2 — PC+4 manzil',
+  'I3 — Xotira (MEM)'
+];
+const TAGS4 = ['S1S0=00 → I0 (REG)','S1S0=01 → I1 (IMM)','S1S0=10 → I2 (PC+4)','S1S0=11 → I3 (MEM)'];
+const SELPAIRS = ['00','01','10','11'];
+
+function compute(op, a, b) {
+  switch(op) {
+    case 'ADD': return (a+b)&0xFF;
+    case 'SUB': return ((a-b)+256)&0xFF;
+    case 'AND': return a&b;
+    case 'OR':  return a|b;
+    case 'XOR': return a^b;
+  }
+  return 0;
+}
+
+// ════════════════════════════════════════════
+// 2×1 MUX
+// ════════════════════════════════════════════
+function setSelect2(s) {
+  sel2 = s;
+  document.querySelectorAll('#tab-mux2 .sel-btn').forEach(b => {
+    b.classList.toggle('active', parseInt(b.dataset.mux)===s);
+  });
+  update2x1();
+}
+
+function update2x1() {
+  const i0  = parseInt(document.getElementById('m2_i0').value)||0;
+  const i1  = parseInt(document.getElementById('m2_i1').value)||0;
+  const aVal= parseInt(document.getElementById('m2_a').value)||0;
+  const op  = document.getElementById('aluOp2').value;
+  const Y   = sel2===0 ? i0 : i1;
+
+  document.getElementById('v2_i0').textContent = `= ${i0}`;
+  document.getElementById('v2_i1').textContent = `= ${i1}`;
+
+  // Wire colors
+  const w0Active = sel2===0, w1Active = sel2===1;
+  const col0 = w0Active ? '#1b5e8a' : '#c8bfaf';
+  const col1 = w1Active ? '#c4410c' : '#c8bfaf';
+  const colOut = '#2d7a3a';
+
+  document.getElementById('w2_i0').setAttribute('stroke', col0);
+  document.getElementById('w2_i0').setAttribute('marker-end', w0Active ? 'url(#arr-blue)' : 'url(#arr)');
+  document.getElementById('w2_i1').setAttribute('stroke', col1);
+  document.getElementById('w2_i1').setAttribute('marker-end', w1Active ? 'url(#arr-active)' : 'url(#arr)');
+  document.getElementById('w2_out').setAttribute('stroke', colOut);
+
+  // Highlight boxes
+  document.getElementById('hiBox2_0').setAttribute('fill',   w0Active ? 'rgba(27,94,138,0.12)' : 'none');
+  document.getElementById('hiBox2_0').setAttribute('stroke', w0Active ? '#1b5e8a' : 'transparent');
+  document.getElementById('hiBox2_1').setAttribute('fill',   w1Active ? 'rgba(196,65,12,0.12)' : 'none');
+  document.getElementById('hiBox2_1').setAttribute('stroke', w1Active ? '#c4410c' : 'transparent');
+
+  document.getElementById('selLabel2').textContent = `S=${sel2}`;
+  document.getElementById('outVal2').textContent = `Y = ${Y}`;
+
+  // Output
+  document.getElementById('outBig2').textContent = Y;
+  const srcName = sel2===0 ? 'I0 tanlandi (Registr R1)' : 'I1 tanlandi (Immediate)';
+  document.getElementById('outSrc2').textContent = srcName;
+  const tagEl = document.getElementById('srcTag2');
+  const tagColor = sel2===0 ? '#1b5e8a' : '#c4410c';
+  const tagBg    = sel2===0 ? 'rgba(27,94,138,0.1)' : 'rgba(196,65,12,0.1)';
+  tagEl.textContent = `S=${sel2} → I${sel2} (${sel2===0?'REG':'IMM'})`;
+  tagEl.style.color = tagColor; tagEl.style.background = tagBg;
+  tagEl.style.borderColor = tagColor;
+
+  // ALU
+  const opSyms = {ADD:'+',SUB:'−',AND:'&',OR:'|',XOR:'^'};
+  const aluRes = compute(op, aVal, Y);
+  document.getElementById('aluA2').textContent = aVal;
+  document.getElementById('aluB2').textContent = Y;
+  document.getElementById('aluSym2').textContent = opSyms[op];
+  document.getElementById('aluRes2').textContent = aluRes;
+  document.getElementById('aluOpLabel2').textContent = op;
+
+  // Mini truth table
+  const tbody = document.querySelector('#mini2_body');
+  tbody.innerHTML = [
+    [0, i0, 'Registr (R1)'],
+    [1, i1, 'Immediate'],
+  ].map(([s,y,src]) => `
+    <tr class="${s===sel2?'active-row':''}">
+      <td>${s}</td><td>${y}</td><td>${src}</td>
+    </tr>
+  `).join('');
+}
+
+// ════════════════════════════════════════════
+// 4×1 MUX
+// ════════════════════════════════════════════
+function setSelect4(s) {
+  sel4 = s;
+  document.querySelectorAll('#tab-mux4 .sel-btn').forEach(b => {
+    b.classList.toggle('active', parseInt(b.dataset.mux)===s);
+  });
+  update4x1();
+}
+
+function update4x1() {
+  const vals = [
+    parseInt(document.getElementById('m4_i0').value)||0,
+    parseInt(document.getElementById('m4_i1').value)||0,
+    parseInt(document.getElementById('m4_i2').value)||0,
+    parseInt(document.getElementById('m4_i3').value)||0,
+  ];
+  const Y = vals[sel4];
+
+  ['v4_0','v4_1','v4_2','v4_3'].forEach((id,i) => {
+    document.getElementById(id).textContent = `=${vals[i]}`;
+  });
+
+  // Wires
+  ['w4_0','w4_1','w4_2','w4_3'].forEach((id,i) => {
+    const active = i===sel4;
+    document.getElementById(id).setAttribute('stroke', active ? COLORS4[i] : '#c8bfaf');
+    document.getElementById(id).setAttribute('stroke-width', active ? '2.5' : '1.5');
+    document.getElementById(id).setAttribute('marker-end', active ? 'url(#arr-active)' : 'url(#arr)');
+  });
+
+  // Highlights
+  ['hi4_0','hi4_1','hi4_2','hi4_3'].forEach((id,i) => {
+    const active = i===sel4;
+    const el = document.getElementById(id);
+    if (active) {
+      el.setAttribute('fill', COLORS4[i].replace(')', ',0.12)').replace('rgb','rgba'));
+      el.setAttribute('stroke', COLORS4[i]);
+    } else {
+      el.setAttribute('fill', 'none');
+      el.setAttribute('stroke', 'transparent');
+    }
+  });
+
+  document.getElementById('selLabel4').textContent = `S1=${sel4>>1} S0=${sel4&1}`;
+  document.getElementById('outLabel4').textContent = `Y=${Y}`;
+
+  document.getElementById('outBig4').textContent = Y;
+  document.getElementById('outBig4').style.color = COLORS4[sel4];
+  document.getElementById('outSrc4').textContent = SOURCES4[sel4];
+  const tag = document.getElementById('srcTag4');
+  tag.textContent = TAGS4[sel4];
+  tag.style.color = COLORS4[sel4];
+  tag.style.background = COLORS4[sel4]+'18';
+  tag.style.borderColor = COLORS4[sel4]+'88';
+
+  document.getElementById('boolExpr4').textContent = BOOLS4[sel4];
+}
+
+// ════════════════════════════════════════════
+// DATAPATH TAB
+// ════════════════════════════════════════════
+const DP_SCENARIOS = [
+  { id:0, type:'R-type', name:'ADD R3,R1,R2',  ALUSrc:0, MemToReg:0, RegWrite:1, MemRead:0, MemWrite:0, PCSrc:0, aluOp:'ADD',
+    desc:'R-type buyruq: ikkala operand Register File dan keladi. ALUSrc=0 (Reg), natija to\'g\'ridan ALU dan R3 ga yoziladi. MemToReg=0.' },
+  { id:1, type:'I-type', name:'ADDI R3,R1,#5', ALUSrc:1, MemToReg:0, RegWrite:1, MemRead:0, MemWrite:0, PCSrc:0, aluOp:'ADD',
+    desc:'I-type buyruq: birinchi operand R1, ikkinchi operand Immediate=5. ALUSrc=1 (Immediate). Natija R3 ga.' },
+  { id:2, type:'Load',   name:'LW R3, 0(R1)',  ALUSrc:1, MemToReg:1, RegWrite:1, MemRead:1, MemWrite:0, PCSrc:0, aluOp:'ADD',
+    desc:'Load Word: ALU manzil hisoblaydi (R1+offset). Xotiradan o\'qilgan qiymat MemToReg=1 orqali R3 ga yoziladi.' },
+  { id:3, type:'Store',  name:'SW R2, 0(R1)',  ALUSrc:1, MemToReg:0, RegWrite:0, MemRead:0, MemWrite:1, PCSrc:0, aluOp:'ADD',
+    desc:'Store Word: ALU manzil hisoblaydi. R2 qiymati xotiraga yoziladi. RegWrite=0 — registrga hech narsa yozilmaydi.' },
+  { id:4, type:'Branch', name:'BEQ R1,R2,L',  ALUSrc:0, MemToReg:0, RegWrite:0, MemRead:0, MemWrite:0, PCSrc:1, aluOp:'SUB',
+    desc:'Branch Equal: R1−R2=0 bo\'lsa PCSrc=1 va PC branch manziliga sakraydi. ALUSrc=0 (ikkala operand Reg).' },
+];
+
+const SIG_LABELS = {
+  ALUSrc:   { 0:'Registr (R2)', 1:'Immediate' },
+  MemToReg: { 0:'ALU natijasi', 1:'Xotira qiymati' },
+  RegWrite: { 0:'Yozmaydi', 1:'Registrga yozadi' },
+  MemRead:  { 0:'O\'qimaydi', 1:'Xotiradan o\'qiydi' },
+  MemWrite: { 0:'Yozmaydi', 1:'Xotiraga yozadi' },
+  PCSrc:    { 0:'PC+4 (ketma-ket)', 1:'Branch manzil' },
+};
+
+let dpActive = 0;
+
+function selectDP(id) {
+  dpActive = id;
+  document.querySelectorAll('.dp-sc-btn').forEach(b => b.classList.toggle('active', parseInt(b.dataset.id)===id));
+  renderDP(DP_SCENARIOS[id]);
+}
+
+function renderDP(sc) {
+  const sigs = ['ALUSrc','MemToReg','RegWrite','MemRead','MemWrite','PCSrc'];
+  const rows = document.getElementById('signalRows');
+  rows.innerHTML = sigs.map(sig => {
+    const val = sc[sig];
+    const desc = SIG_LABELS[sig][val];
+    return `<div class="signal-row">
+      <div class="sig-name">${sig}</div>
+      <div class="sig-val sig-${val}">${val}</div>
+      <div class="sig-desc">${desc}</div>
+    </div>`;
+  }).join('');
+
+  document.getElementById('instrDesc').innerHTML =
+    `<strong style="color:var(--ink);font-size:14px;">${sc.name}</strong><br><br>${sc.desc}`;
+
+  // Update SVG signals
+  const aluColor = sc.ALUSrc ? '#c4410c' : '#1b5e8a';
+  document.getElementById('dp_mux_alu').setAttribute('stroke', aluColor);
+  document.getElementById('dp_mux_alu_val').textContent = `S=${sc.ALUSrc}`;
+  document.getElementById('dp_mux_alu_val').setAttribute('fill', aluColor);
+
+  const wbColor = sc.MemToReg ? '#c4410c' : '#1b5e8a';
+  document.getElementById('dp_mux_wb').setAttribute('stroke', wbColor);
+  document.getElementById('dp_mux_wb_val').textContent = `S=${sc.MemToReg}`;
+  document.getElementById('dp_mux_wb_val').setAttribute('fill', wbColor);
+
+  const pcColor = sc.PCSrc ? '#c4410c' : '#1b5e8a';
+  document.getElementById('dp_mux_pc').setAttribute('stroke', pcColor);
+  document.getElementById('dp_mux_pc_val').textContent = `S=${sc.PCSrc}`;
+  document.getElementById('dp_mux_pc_val').setAttribute('fill', pcColor);
+
+  document.getElementById('dp_alu_op').textContent = sc.aluOp;
+}
+
+function buildDPScenario() {
+  const el = document.getElementById('dpScenario');
+  el.innerHTML = DP_SCENARIOS.map(sc => `
+    <button class="dp-sc-btn ${sc.id===0?'active':''}" data-id="${sc.id}" onclick="selectDP(${sc.id})">
+      <div class="sc-type">${sc.type}</div>
+      <div class="sc-name">${sc.name}</div>
+    </button>
+  `).join('');
+}
+
+// ════════════════════════════════════════════
+// TRUTH TABLES (static)
+// ════════════════════════════════════════════
+function buildTruthTables() {
+  // 2×1
+  const t2 = document.querySelector('#full2Table tbody');
+  const cases2 = [
+    [0,0,0,0,'I0'], [0,0,1,0,'I0'], [0,1,0,1,'I0'], [0,1,1,1,'I0'],
+    [1,0,0,0,'I1'], [1,0,1,1,'I1'], [1,1,0,0,'I1'], [1,1,1,1,'I1'],
+  ];
+  t2.innerHTML = cases2.map(([s,i0,i1,y,src]) => `
+    <tr><td>${s}</td><td>${i0}</td><td>${i1}</td><td style="font-weight:700;">${y}</td><td style="color:var(--muted);">${src}</td></tr>
+  `).join('');
+
+  // 4×1
+  const t4 = document.querySelector('#full4Table tbody');
+  const funcs4 = ['Registr (R1)','Immediate','PC+4 manzil','Xotira'];
+  const dp4 = ['ALUSrc=0: R-type','ALUSrc=1: I-type','PCSrc: Branch','MemToReg: LW'];
+  t4.innerHTML = [[0,0],[0,1],[1,0],[1,1]].map(([s1,s0],i) => `
+    <tr>
+      <td style="color:${COLORS4[i]};font-weight:700;">${s1}</td>
+      <td style="color:${COLORS4[i]};font-weight:700;">${s0}</td>
+      <td style="font-weight:700;">I${i}</td>
+      <td style="color:${COLORS4[i]};">${funcs4[i]}</td>
+      <td style="color:var(--muted);font-size:11px;">${dp4[i]}</td>
+    </tr>
+  `).join('');
+}
+
+// ════════════════════════════════════════════
+// TAB SWITCHING
+// ════════════════════════════════════════════
+function showTab(name) {
+  document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  document.getElementById('tab-'+name).classList.add('active');
+  event.target.classList.add('active');
+}
+
+// ════════════════════════════════════════════
+// INIT
+// ════════════════════════════════════════════
+update2x1();
+update4x1();
+buildDPScenario();
+renderDP(DP_SCENARIOS[0]);
+buildTruthTables();
+</script>
+</body>
+</html>
